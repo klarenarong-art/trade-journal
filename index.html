@@ -1,0 +1,37 @@
+<!doctype html><html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>สมุดบันทึกการเทรด</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff5fa;color:#193954;font:16px/1.6 Tahoma,sans-serif}header{background:#173e62;color:white;padding:34px max(5vw,calc((100vw - 1100px)/2))}h1{font-size:clamp(27px,4vw,40px);margin:0}header p{margin:4px 0;color:#cde7fc}main{max-width:1140px;margin:auto;padding:24px 20px}section{background:white;border:1px solid #d5e3ee;border-radius:16px;padding:22px;margin-bottom:18px}h2{font-size:21px;margin:0 0 16px}form,.bar{display:flex;gap:12px;align-items:end;flex-wrap:wrap}label{display:grid;gap:5px;flex:1;min-width:112px;font-size:14px}input,select,button{font:inherit;padding:9px 12px;border:1px solid #acbfd0;border-radius:8px;background:white;color:#193954}input,select{width:100%;height:44px}button{cursor:pointer}form button{background:#205c91;color:white;border:0;height:44px}.bar{align-items:center;justify-content:space-between;margin-bottom:12px}.bar h2{margin:0}.bar select{width:auto}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:right;padding:10px;border-bottom:1px solid #dce8f1}th{background:#edf5fc;font-size:14px}td:first-child,th:first-child{text-align:left}.empty{text-align:center!important;color:#5b7488;padding:24px}.note{font-size:14px;color:#526e82}.del{font-size:13px;padding:4px 9px}output{display:block;color:#185781}output:empty{display:none}
+</style><header><h1>สมุดบันทึกการเทรด</h1><p>บันทึกออเดอร์และติดตามผลการเทรดแต่ละช่วงเวลา</p></header><main>
+<section><h2>บันทึกออเดอร์</h2><form id="entry"><label>วันที่เปิดออเดอร์<input id="day" required type="date"></label><label>สินทรัพย์<input id="symbol" required maxlength="50" placeholder="เช่น XAUUSD"></label><label>ราคา SL<input id="sl" type="number" step="any" placeholder="ถ้ามี"></label><label>ราคา TP<input id="tp" type="number" step="any" placeholder="ถ้ามี"></label><label>ผลของไม้<select id="result"><option>รอปิด</option><option>TP</option><option>SL</option><option>เท่าทุน</option></select></label><button>เพิ่ม 1 ไม้</button></form><output id="msg" role="status"></output></section>
+<section><div class="bar"><h2>สรุปผลการเทรด</h2><select id="period" aria-label="ช่วงเวลาสรุป"><option value="day">รายวัน</option><option value="week">รายสัปดาห์</option><option value="month">รายเดือน</option></select></div><div class="scroll"><table><thead><tr><th>ช่วงวันที่เปิดออเดอร์</th><th>จำนวนไม้</th><th>TP</th><th>SL</th><th>เท่าทุน</th><th>รอปิด</th><th>อัตราชนะ</th></tr></thead><tbody id="summary"></tbody></table></div><p class="note">อัตราชนะ = จำนวนไม้ที่ถึง TP ÷ จำนวนไม้ที่ปิดแล้ว × 100 · สัปดาห์เริ่มวันจันทร์</p></section>
+<section><h2>ประวัติออเดอร์</h2><div class="scroll"><table><thead><tr><th>วันที่เปิด</th><th>สินทรัพย์</th><th>ราคา SL</th><th>ราคา TP</th><th>ผลของไม้</th><th>จัดการ</th></tr></thead><tbody id="historyRows"></tbody></table></div><p class="note">เปลี่ยนผลของไม้ในตารางได้เมื่อปิดออเดอร์ ข้อมูลเก็บในเบราว์เซอร์นี้บนเครื่องที่ใช้งาน</p></section></main>
+<script>
+const el=id=>document.getElementById(id), key='thaiTradeJournal.v1', outcomes=['รอปิด','TP','SL','เท่าทุน'];
+const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const date=s=>new Date(s+'T12:00:00'), fmt=s=>date(s).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'});
+let rows=[],readable=true;
+try{rows=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(rows))throw Error()}catch{rows=[];readable=false;el('msg').textContent='อ่านข้อมูลเดิมไม่ได้ กรุณาตรวจสอบพื้นที่จัดเก็บของเบราว์เซอร์'}
+function save(next){
+ if(!readable)return false;
+ try{localStorage.setItem(key,JSON.stringify(next));rows=next;render();return true}
+ catch{el('msg').textContent='บันทึกไม่ได้ กรุณาตรวจสอบพื้นที่จัดเก็บของเบราว์เซอร์';render();return false}
+}
+function group(s,p){if(p==='month')return s.slice(0,7);if(p==='day')return s;const d=date(s);d.setDate(d.getDate()-(d.getDay()+6)%7);return iso(d)}
+function label(s,p){if(p==='month')return date(s+'-01').toLocaleDateString('th-TH',{month:'long',year:'numeric'});if(p==='day')return fmt(s);const end=date(s);end.setDate(end.getDate()+6);return fmt(s)+' – '+fmt(iso(end))}
+function line(body,values){const tr=body.insertRow();for(const v of values){const td=tr.insertCell();if(v instanceof Node)td.append(v);else td.textContent=v}}
+function empty(body,n,t){const c=body.insertRow().insertCell();c.colSpan=n;c.className='empty';c.textContent=t}
+function render(){
+ const h=el('historyRows'),b=el('summary'),p=el('period').value,groups=new Map();h.replaceChildren();b.replaceChildren();
+ for(const r of [...rows].reverse().sort((a,b)=>b.day.localeCompare(a.day))){
+ const s=group(r.day,p);if(!groups.has(s))groups.set(s,[0,0,0,0]);groups.get(s)[outcomes.indexOf(r.result)]++;
+ const select=document.createElement('select');select.setAttribute('aria-label','ผลของไม้ '+r.symbol+' '+fmt(r.day));outcomes.forEach(x=>select.add(new Option(x,x)));select.value=r.result;
+ select.onchange=()=>{if(save(rows.map(x=>x.id===r.id?{...x,result:select.value}:x)))el('msg').textContent='บันทึกผลของไม้แล้ว'};
+ const del=document.createElement('button');del.className='del';del.textContent='ลบ';del.onclick=()=>{if(confirm('ลบไม้ '+r.symbol+' วันที่ '+fmt(r.day)+' หรือไม่?')&&save(rows.filter(x=>x.id!==r.id)))el('msg').textContent='ลบออเดอร์แล้ว'};
+ line(h,[fmt(r.day),r.symbol,r.sl||'—',r.tp||'—',select,del])}
+ for(const [s,[open,tp,sl,even]] of groups){const closed=tp+sl+even;line(b,[label(s,p),closed+open,tp,sl,even,open,closed?(100*tp/closed).toFixed(1)+'%':'—'])}
+ if(!rows.length){empty(b,7,'เพิ่มออเดอร์แรกเพื่อดูผลสรุป');empty(h,6,'ยังไม่มีออเดอร์')}
+}
+el('day').value=iso(new Date());el('period').onchange=render;
+el('entry').onsubmit=e=>{e.preventDefault();const symbol=el('symbol').value.trim();if(!symbol){el('symbol').focus();return}if(save([...rows,{id:crypto.randomUUID(),day:el('day').value,symbol,sl:el('sl').value,tp:el('tp').value,result:el('result').value}])){el('msg').textContent='บันทึก '+symbol+' แล้ว 1 ไม้';el('sl').value='';el('tp').value='';el('result').selectedIndex=0}};
+render();
+</script></html>
