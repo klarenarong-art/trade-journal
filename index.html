@@ -2,10 +2,13 @@
 <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg"><meta name="theme-color" content="#173e62">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eff5fa;color:#193954;font:16px/1.6 Tahoma,sans-serif}header{background:#173e62;color:white;padding:34px max(5vw,calc((100vw - 1100px)/2))}h1{font-size:clamp(27px,4vw,40px);margin:0}header p{margin:4px 0;color:#cde7fc}main{max-width:1140px;margin:auto;padding:24px 20px}section{background:white;border:1px solid #d5e3ee;border-radius:16px;padding:22px;margin-bottom:18px}h2{font-size:21px;margin:0 0 16px}form,.bar{display:flex;gap:12px;align-items:end;flex-wrap:wrap}label{display:grid;gap:5px;flex:1;min-width:112px;font-size:14px}input,select,button{font:inherit;padding:9px 12px;border:1px solid #acbfd0;border-radius:8px;background:white;color:#193954}input,select{width:100%;height:44px}button{cursor:pointer}form button{background:#205c91;color:white;border:0;height:44px}.bar{align-items:center;justify-content:space-between;margin-bottom:12px}.bar h2{margin:0}.bar select{width:auto}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}th,td{text-align:right;padding:10px;border-bottom:1px solid #dce8f1}th{background:#edf5fc;font-size:14px}td:first-child,th:first-child{text-align:left}.empty{text-align:center!important;color:#5b7488;padding:24px}.note{font-size:14px;color:#526e82}.del{font-size:13px;padding:4px 9px}output{display:block;color:#185781}output:empty{display:none}
+</style><style>
+.calendar{max-width:470px;margin:auto}.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}.grid button{aspect-ratio:1;padding:0;line-height:1.15;background:#f2f8fd;color:#173e62}.grid small{display:block;font-size:11px}.grid button[aria-pressed=true]{background:#205c91;color:white}.grid button.today{border:2px solid #2467a0}.calnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.calnav button{min-width:44px}.calwrap{touch-action:pan-y}
 </style><header><h1>สมุดบันทึกการเทรด</h1><p>บันทึกออเดอร์และติดตามผลการเทรดแต่ละช่วงเวลา</p></header><main>
 <section><h2>บันทึกออเดอร์</h2><form id="entry"><label>วันที่เปิดออเดอร์<input id="day" required type="date"></label><label>สินทรัพย์<input id="symbol" required maxlength="50" placeholder="เช่น XAUUSD"></label><label>ราคา SL<input id="sl" type="number" step="any" placeholder="ถ้ามี"></label><label>ราคา TP<input id="tp" type="number" step="any" placeholder="ถ้ามี"></label><label>ผลของไม้<select id="result"><option>รอปิด</option><option>TP</option><option>SL</option><option>เท่าทุน</option></select></label><button>เพิ่ม 1 ไม้</button></form><output id="msg" role="status"></output></section>
+<section><div class="calendar"><h2>ปฏิทินการเทรด</h2><div class="calnav"><button id="prev" aria-label="เดือนก่อนหน้า">‹</button><strong id="monthTitle" aria-live="polite"></strong><button id="next" aria-label="เดือนถัดไป">›</button></div><div class="calwrap" id="calwrap"><div class="grid" aria-hidden="true"><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span><span>อา</span></div><div class="grid" id="dates"></div></div><p class="note">แตะวันที่เพื่อดูออเดอร์ หรือปัดซ้ายขวาเพื่อเปลี่ยนเดือน</p><button id="allDays">ดูประวัติทุกวัน</button></div></section>
 <section><div class="bar"><h2>สรุปผลการเทรด</h2><select id="period" aria-label="ช่วงเวลาสรุป"><option value="day">รายวัน</option><option value="week">รายสัปดาห์</option><option value="month">รายเดือน</option></select></div><div class="scroll"><table><thead><tr><th>ช่วงวันที่เปิดออเดอร์</th><th>จำนวนไม้</th><th>TP</th><th>SL</th><th>เท่าทุน</th><th>รอปิด</th><th>อัตราชนะ</th></tr></thead><tbody id="summary"></tbody></table></div><p class="note">อัตราชนะ = จำนวนไม้ที่ถึง TP ÷ จำนวนไม้ที่ปิดแล้ว × 100 · สัปดาห์เริ่มวันจันทร์</p></section>
-<section><h2>ประวัติออเดอร์</h2><div class="scroll"><table><thead><tr><th>วันที่เปิด</th><th>สินทรัพย์</th><th>ราคา SL</th><th>ราคา TP</th><th>ผลของไม้</th><th>จัดการ</th></tr></thead><tbody id="historyRows"></tbody></table></div><p class="note">เปลี่ยนผลของไม้ในตารางได้เมื่อปิดออเดอร์ ข้อมูลเก็บในเบราว์เซอร์นี้บนเครื่องที่ใช้งาน</p></section></main>
+<section><h2 id="historyTitle">ประวัติออเดอร์</h2><div class="scroll"><table><thead><tr><th>วันที่เปิด</th><th>สินทรัพย์</th><th>ราคา SL</th><th>ราคา TP</th><th>ผลของไม้</th><th>จัดการ</th></tr></thead><tbody id="historyRows"></tbody></table></div><p class="note">เปลี่ยนผลของไม้ในตารางได้เมื่อปิดออเดอร์ ข้อมูลเก็บในเบราว์เซอร์นี้บนเครื่องที่ใช้งาน</p></section></main>
 <script>
 const el=id=>document.getElementById(id), key='thaiTradeJournal.v1', outcomes=['รอปิด','TP','SL','เท่าทุน'];
 const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
@@ -21,16 +24,49 @@ function group(s,p){if(p==='month')return s.slice(0,7);if(p==='day')return s;con
 function label(s,p){if(p==='month')return date(s+'-01').toLocaleDateString('th-TH',{month:'long',year:'numeric'});if(p==='day')return fmt(s);const end=date(s);end.setDate(end.getDate()+6);return fmt(s)+' – '+fmt(iso(end))}
 function line(body,values){const tr=body.insertRow();for(const v of values){const td=tr.insertCell();if(v instanceof Node)td.append(v);else td.textContent=v}}
 function empty(body,n,t){const c=body.insertRow().insertCell();c.colSpan=n;c.className='empty';c.textContent=t}
+let month=date(iso(new Date())), selected='';
+month.setDate(1);
+function moveMonth(step){month.setMonth(month.getMonth()+step);drawCalendar()}
+el('prev').onclick=()=>moveMonth(-1);
+el('next').onclick=()=>moveMonth(1);
+let touchStart;
+el('calwrap').ontouchstart=e=>{touchStart=e.touches[0]};
+el('calwrap').ontouchend=e=>{
+ if(!touchStart)return;
+ const end=e.changedTouches[0],dx=end.clientX-touchStart.clientX,dy=end.clientY-touchStart.clientY;
+ if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.5)moveMonth(dx<0?1:-1);
+ touchStart=null;
+};
+function selectDate(value){selected=value;render();el('historyTitle').scrollIntoView({block:'start'})}
+el('allDays').onclick=()=>selectDate('');
+function drawCalendar(){
+ const grid=el('dates'),counts=new Map(),today=iso(new Date());
+ for(const r of rows)counts.set(r.day,(counts.get(r.day)||0)+1);
+ el('monthTitle').textContent=month.toLocaleDateString('th-TH',{month:'long',year:'numeric'});
+ grid.replaceChildren();
+ for(let d=new Date(month);d.getMonth()===month.getMonth();d.setDate(d.getDate()+1)){
+  const key=iso(d),count=counts.get(key)||0,btn=document.createElement('button');
+  if(d.getDate()===1)btn.style.gridColumnStart=String((d.getDay()+6)%7+1);
+  btn.textContent=d.getDate();btn.setAttribute('aria-label',fmt(key)+' '+count+' ไม้');
+  btn.setAttribute('aria-pressed',String(selected===key));
+  if(key===today)btn.className='today';
+  if(count){const small=document.createElement('small');small.textContent=count+' ไม้';btn.append(small)}
+  btn.onclick=()=>selectDate(key);grid.append(btn);
+ }
+}
 function render(){
+ drawCalendar();el('historyTitle').textContent=selected?'ประวัติออเดอร์ · '+fmt(selected):'ประวัติออเดอร์';
  const h=el('historyRows'),b=el('summary'),p=el('period').value,groups=new Map();h.replaceChildren();b.replaceChildren();
  for(const r of [...rows].reverse().sort((a,b)=>b.day.localeCompare(a.day))){
  const s=group(r.day,p);if(!groups.has(s))groups.set(s,[0,0,0,0]);groups.get(s)[outcomes.indexOf(r.result)]++;
+ if(selected && r.day!==selected)continue;
  const select=document.createElement('select');select.setAttribute('aria-label','ผลของไม้ '+r.symbol+' '+fmt(r.day));outcomes.forEach(x=>select.add(new Option(x,x)));select.value=r.result;
  select.onchange=()=>{if(save(rows.map(x=>x.id===r.id?{...x,result:select.value}:x)))el('msg').textContent='บันทึกผลของไม้แล้ว'};
  const del=document.createElement('button');del.className='del';del.textContent='ลบ';del.onclick=()=>{if(confirm('ลบไม้ '+r.symbol+' วันที่ '+fmt(r.day)+' หรือไม่?')&&save(rows.filter(x=>x.id!==r.id)))el('msg').textContent='ลบออเดอร์แล้ว'};
  line(h,[fmt(r.day),r.symbol,r.sl||'—',r.tp||'—',select,del])}
  for(const [s,[open,tp,sl,even]] of groups){const closed=tp+sl+even;line(b,[label(s,p),closed+open,tp,sl,even,open,closed?(100*tp/closed).toFixed(1)+'%':'—'])}
- if(!rows.length){empty(b,7,'เพิ่มออเดอร์แรกเพื่อดูผลสรุป');empty(h,6,'ยังไม่มีออเดอร์')}
+ if(!rows.length){empty(b,7,'เพิ่มออเดอร์แรกเพื่อดูผลสรุป');}
+ if(!h.rows.length)empty(h,6,selected?'ไม่มีออเดอร์ในวันที่เลือก':'ยังไม่มีออเดอร์')
 }
 el('day').value=iso(new Date());el('period').onchange=render;
 el('entry').onsubmit=e=>{e.preventDefault();const symbol=el('symbol').value.trim();if(!symbol){el('symbol').focus();return}if(save([...rows,{id:crypto.randomUUID(),day:el('day').value,symbol,sl:el('sl').value,tp:el('tp').value,result:el('result').value}])){el('msg').textContent='บันทึก '+symbol+' แล้ว 1 ไม้';el('sl').value='';el('tp').value='';el('result').selectedIndex=0}};
