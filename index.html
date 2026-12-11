@@ -8,16 +8,31 @@
 <section><h2>บันทึกออเดอร์</h2><form id="entry"><label>วันที่เปิดออเดอร์<input id="day" required type="date"></label><label>สินทรัพย์<input id="symbol" required maxlength="50" placeholder="เช่น XAUUSD"></label><label>ราคา SL<input id="sl" type="number" step="any" placeholder="ถ้ามี"></label><label>ราคา TP<input id="tp" type="number" step="any" placeholder="ถ้ามี"></label><label>ผลของไม้<select id="result"><option>รอปิด</option><option>TP</option><option>SL</option><option>เท่าทุน</option></select></label><button>เพิ่ม 1 ไม้</button></form><output id="msg" role="status"></output></section>
 <section><div class="calendar"><h2>ปฏิทินการเทรด</h2><div class="calnav"><button id="prev" aria-label="เดือนก่อนหน้า">‹</button><strong id="monthTitle" aria-live="polite"></strong><button id="next" aria-label="เดือนถัดไป">›</button></div><div class="calwrap" id="calwrap"><div class="grid" aria-hidden="true"><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span><span>อา</span></div><div class="grid" id="dates"></div></div><p class="note">แตะวันที่เพื่อดูออเดอร์ หรือปัดซ้ายขวาเพื่อเปลี่ยนเดือน</p><button id="allDays">ดูประวัติทุกวัน</button></div></section>
 <section><div class="bar"><h2>สรุปผลการเทรด</h2><select id="period" aria-label="ช่วงเวลาสรุป"><option value="day">รายวัน</option><option value="week">รายสัปดาห์</option><option value="month">รายเดือน</option></select></div><div class="scroll"><table><thead><tr><th>ช่วงวันที่เปิดออเดอร์</th><th>จำนวนไม้</th><th>TP</th><th>SL</th><th>เท่าทุน</th><th>รอปิด</th><th>อัตราชนะ</th></tr></thead><tbody id="summary"></tbody></table></div><p class="note">อัตราชนะ = จำนวนไม้ที่ถึง TP ÷ จำนวนไม้ที่ปิดแล้ว × 100 · สัปดาห์เริ่มวันจันทร์</p></section>
-<section><h2 id="historyTitle">ประวัติออเดอร์</h2><div class="scroll"><table><thead><tr><th>วันที่เปิด</th><th>สินทรัพย์</th><th>ราคา SL</th><th>ราคา TP</th><th>ผลของไม้</th><th>จัดการ</th></tr></thead><tbody id="historyRows"></tbody></table></div><p class="note">เปลี่ยนผลของไม้ในตารางได้เมื่อปิดออเดอร์ ข้อมูลเก็บในเบราว์เซอร์นี้บนเครื่องที่ใช้งาน</p></section></main>
+<section><h2 id="historyTitle">ประวัติออเดอร์</h2><div class="scroll"><table><thead><tr><th>วันที่เปิด</th><th>สินทรัพย์</th><th>ราคา SL</th><th>ราคา TP</th><th>ผลของไม้</th><th>จัดการ</th></tr></thead><tbody id="historyRows"></tbody></table></div><p class="note">เปลี่ยนผลของไม้ในตารางได้เมื่อปิดออเดอร์ ข้อมูลเก็บในเบราว์เซอร์นี้บนเครื่องที่ใช้งาน</p></section><section><h2>ซิงก์กับ Google Drive</h2><p>เปิดสมุดบนคอมและมือถือด้วยบัญชี Google เดียวกัน กดซิงก์หลังบันทึกและเมื่อเปิดอีกเครื่อง</p><button id="sync">เชื่อมบัญชีและซิงก์</button><output role="status" id="syncStatus"></output></section></main>
 <script>
 const el=id=>document.getElementById(id), key='thaiTradeJournal.v1', outcomes=['รอปิด','TP','SL','เท่าทุน'];
 const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const date=s=>new Date(s+'T12:00:00'), fmt=s=>date(s).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'});
-let rows=[],readable=true;
-try{rows=JSON.parse(localStorage.getItem(key)||'[]');if(!Array.isArray(rows))throw Error()}catch{rows=[];readable=false;el('msg').textContent='อ่านข้อมูลเดิมไม่ได้ กรุณาตรวจสอบพื้นที่จัดเก็บของเบราว์เซอร์'}
+const stateKey=key+'.sync';
+let rows=[],records=[],readable=true;
+function persist(list){
+ localStorage.setItem(stateKey,JSON.stringify(list));
+ records=list;rows=list.filter(e=>e.row).map(e=>e.row);render();
+}
+function readRecords(){
+ const saved=localStorage.getItem(stateKey);
+ if(saved)return JSON.parse(saved);
+ return JSON.parse(localStorage.getItem(key)||'[]').map(row=>({id:row.id,v:'0',row}));
+}
+try{records=readRecords();rows=records.filter(e=>e.row).map(e=>e.row)}catch{rows=[];readable=false;el('msg').textContent='อ่านข้อมูลเดิมไม่ได้ กรุณาตรวจสอบพื้นที่จัดเก็บของเบราว์เซอร์'}
 function save(next){
  if(!readable)return false;
- try{localStorage.setItem(key,JSON.stringify(next));rows=next;render();return true}
+ try{const latest=readRecords(), map=new Map(latest.map(e=>[e.id,e]));
+ const stamp=(id)=>String(Math.max(Date.now(),1+Number((map.get(id)?.v||'0').split('-')[0])))+'-'+crypto.randomUUID();
+ const nextIds=new Set(next.map(r=>r.id)), previous=new Map(rows.map(r=>[r.id,r]));
+ for(const row of next)if(row!==previous.get(row.id))map.set(row.id,{id:row.id,v:stamp(row.id),row});
+ for(const row of rows)if(!nextIds.has(row.id))map.set(row.id,{id:row.id,v:stamp(row.id),row:null});
+ persist([...map.values()]);return true}
  catch{el('msg').textContent='บันทึกไม่ได้ กรุณาตรวจสอบพื้นที่จัดเก็บของเบราว์เซอร์';render();return false}
 }
 function group(s,p){if(p==='month')return s.slice(0,7);if(p==='day')return s;const d=date(s);d.setDate(d.getDate()-(d.getDay()+6)%7);return iso(d)}
@@ -71,4 +86,53 @@ function render(){
 el('day').value=iso(new Date());el('period').onchange=render;
 el('entry').onsubmit=e=>{e.preventDefault();const symbol=el('symbol').value.trim();if(!symbol){el('symbol').focus();return}if(save([...rows,{id:crypto.randomUUID(),day:el('day').value,symbol,sl:el('sl').value,tp:el('tp').value,result:el('result').value}])){el('msg').textContent='บันทึก '+symbol+' แล้ว 1 ไม้';el('sl').value='';el('tp').value='';el('result').selectedIndex=0}};
 render();
-</script></html>
+
+const syncButton=el('sync'), statusLine=el('syncStatus');
+const drive='https://www.googleapis.com/drive/v3/files';
+const scope='https://www.googleapis.com/auth/drive.appdata';
+function mergeVersions(target,entries){
+ for(const e of entries){
+  if(!e||typeof e.id!=='string'||typeof e.v!=='string'||(e.row!==null&&(!e.row||e.row.id!==e.id||!outcomes.includes(e.row.result)||typeof e.row.day!=='string')))throw Error('รูปแบบข้อมูลบน Drive ไม่ถูกต้อง');
+  const old=target.get(e.id);
+  if(!old||e.v>old.v||(e.v===old.v&&JSON.stringify(e)>JSON.stringify(old)))target.set(e.id,e);
+ }
+}
+async function synchronize(token){
+ async function request(url,opts={}){
+  const response=await fetch(url,{...opts,headers:{Authorization:'Bearer '+token,...opts.headers}});
+  if(!response.ok)throw Error('Google Drive ตอบกลับ '+response.status);
+  return response.json();
+ }
+ const remote=new Map();let page='';
+ do{
+  const query=new URLSearchParams({spaces:'appDataFolder',q:"name = 'trade-journal-changes-v1.json' and trashed = false",fields:'nextPageToken,files(id)',pageSize:'100'});
+  if(page)query.set('pageToken',page);
+  const data=await request(drive+'?'+query);
+  for(const file of data.files)mergeVersions(remote,await request(drive+'/'+file.id+'?alt=media'));
+  page=data.nextPageToken;
+ }while(page);
+ const merged=new Map(remote);mergeVersions(merged,readRecords());
+ const changes=[...merged.values()].filter(e=>e!==remote.get(e.id));
+ if(changes.length){
+  const boundary='journal_'+crypto.randomUUID(),meta={name:'trade-journal-changes-v1.json',parents:['appDataFolder'],mimeType:'application/json'};
+  const body=['--'+boundary,'Content-Type: application/json; charset=UTF-8','',JSON.stringify(meta),'--'+boundary,'Content-Type: application/json; charset=UTF-8','',JSON.stringify(changes),'--'+boundary+'--',''].join('\r\n');
+  await request('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+boundary},body});
+ }
+ const before=JSON.stringify([...merged.values()]);mergeVersions(merged,readRecords());persist([...merged.values()]);
+ statusLine.textContent=before===JSON.stringify([...merged.values()])?'ซิงก์แล้ว · '+rows.length+' ไม้ · '+new Date().toLocaleTimeString('th-TH'):'มีรายการใหม่ระหว่างซิงก์ กรุณากดซิงก์อีกครั้ง';
+}
+function syncError(message){statusLine.textContent=message;syncButton.disabled=false}
+syncButton.onclick=()=>{
+ if(!readable||!window.google?.accounts?.oauth2){syncError('ยังเชื่อม Google ไม่ได้ กรุณาตรวจอินเทอร์เน็ตแล้วโหลดหน้าใหม่');return}
+ syncButton.disabled=true;statusLine.textContent='กำลังเชื่อมบัญชี Google…';
+ const client=google.accounts.oauth2.initTokenClient({client_id:'471853237564-tr73b18ht5k2ii636l23448dcrf199nr.apps.googleusercontent.com',scope,
+ callback:async response=>{
+  if(!response.access_token){syncError('ยังไม่ได้รับสิทธิ์เชื่อม Google Drive');return}
+  try{statusLine.textContent='กำลังซิงก์…';await synchronize(response.access_token)}
+  catch(error){syncError('ซิงก์ไม่สำเร็จ · '+error.message)}
+  finally{syncButton.disabled=false}
+ },error_callback:()=>syncError('ยกเลิกการเชื่อมต่อหรือเปิดหน้าต่าง Google ไม่ได้')});
+ client.requestAccessToken({prompt:'select_account'});
+};
+window.addEventListener('storage',event=>{if(event.key===stateKey)location.reload()});
+</script><script async src="https://accounts.google.com/gsi/client"></script></html>
